@@ -164,7 +164,9 @@ const pt=(a,r)=>{const t=(a-90)*Math.PI/180;return (r*Math.cos(t)).toFixed(2)+' 
 const cut=n=>{let w=0,o='';for(const c of n){w+=c>'\u2e7f'?2:1.1;if(w>12)return o+'…';o+=c}return o};
 const meters=d=>d<1000?Math.round(d/10)*10+' 公尺':(d/1000).toFixed(1)+' 公里';
 const info=x=>{const d=dist(x),e=x.h&&S.f.when!=='any'?left(x):null;return [CATS[kd(x)],d!==null&&(x.w==null?'約 ':'')+meters(d),d!==null&&d<4000&&'走路約 '+Math.max(1,Math.round((x.s??d/1.25)/60))+' 分',tr(x)&&TIER[tr(x)],x.g&&!x.h&&'營業時間不明',e!==null&&(e===Infinity?'24 小時':'開到 '+clock(at()+e))].filter(Boolean).join(' · ')};
-const go=x=>x.la!=null&&x.g?`https://www.google.com/maps/dir/?api=1&destination=${x.la},${x.lo}&travelmode=walking`:'';
+// 電腦上 Google 地圖自己抓的位置常不準，所以帶上這裡用的起點；手機在原地時不帶，才能即時導航
+const from=()=>pos&&(pos.n!=='你的位置'||!matchMedia('(pointer:coarse)').matches)?`&origin=${pos.la.toFixed(6)},${pos.lo.toFixed(6)}`:'';
+const go=x=>x.la!=null&&x.g?`https://www.google.com/maps/dir/?api=1&destination=${x.la},${x.lo}&travelmode=walking${from()}`:'';
 const link=x=>vague(x)?`https://www.google.com/maps/search/?api=1&query=${x.la},${x.lo}`:x.la!=null&&x.g?`https://www.google.com/maps/search/${encodeURIComponent(x.n)}/@${x.la},${x.lo},18z`:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(x.n);
 const pic=x=>`<img src="${PIC[kd(x)]}" alt="">`;
 $('bulb').innerHTML=Array.from({length:26},(_,i)=>`<circle r="3.6" cy="-102" transform="rotate(${i*360/26})"/>`).join('');
