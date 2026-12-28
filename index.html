@@ -98,7 +98,7 @@ li a{display:inline-flex;align-items:center;min-height:44px;border-radius:10px;p
 <div class="row"><span>一鍵設定</span><div class="chips" id="pre"></div></div>
 <div class="row"><span>今晚想吃</span><div class="chips" id="cat"></div>
 <div class="chips" id="cq" style="margin-top:8px"><button data-q="din">晚餐類全選</button><button data-q="none">全部取消</button></div></div>
-<div class="row"><label for="km">距離<output id="kmo"></output></label><input type="range" id="km" min="200" max="5000" step="100"></div>
+<div class="row"><label for="km">走路距離<output id="kmo"></output></label><input type="range" id="km" min="200" max="5000" step="100"></div>
 <div class="row"><label for="cnt">轉盤放幾家<output id="cnto"></output></label><input type="range" id="cnt" min="2" step="1"></div>
 <div id="sum"><span id="sumt" aria-live="polite"></span><button id="mix">換一批</button><button id="far">搜尋更遠</button></div>
 <details id="adv"><summary>更多設定：價位、時間、機率</summary>
@@ -113,7 +113,7 @@ li a{display:inline-flex;align-items:center;min-height:44px;border-radius:10px;p
 <form id="add"><input id="nm" placeholder="自己加一家" aria-label="店名" maxlength="20" required><select id="nt" aria-label="價位"><option value="1">平價</option><option value="2">中價</option><option value="3">高價</option></select><button>加入</button></form>
 <ul id="list"></ul>
 <button id="moreb" style="width:100%;margin-top:12px;background:none;border:2px solid var(--line)">顯示更多</button>
-<p class="note">店家資料：© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:inherit">OpenStreetMap 貢獻者</a>，由志工維護，可能有缺漏或已歇業的店。距離是直線距離，走路時間為估算。</p>
+<p class="note">店家資料：© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:inherit">OpenStreetMap 貢獻者</a>，由志工維護，可能有缺漏或已歇業的店。距離和時間是步行路線，標「約」的是估算。路線：<a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener" style="color:inherit">FOSSGIS OSRM</a>。</p>
 </main>
 <div id="undo" hidden><span id="umsg"></span><button id="ub">復原</button></div>
 <script>
@@ -136,7 +136,9 @@ const mod=x=>S.mod[x.id]||(S.mod[x.id]={});
 const kd=x=>S.mod[x.id]?.c??x.c;
 const tr=x=>S.mod[x.id]?.t??x.t;
 const all=()=>[...S.own,...found].filter(x=>!S.mod[x.id]?.del);
-const dist=x=>{if(!pos||x.la==null)return null;const k=Math.PI/180,u=(x.la-pos.la)*k,v=(x.lo-pos.lo)*k*Math.cos(pos.la*k);return Math.hypot(u,v)*6371000};
+const line=x=>{if(!pos||x.la==null)return null;const k=Math.PI/180,u=(x.la-pos.la)*k,v=(x.lo-pos.lo)*k*Math.cos(pos.la*k);return Math.hypot(u,v)*6371000};
+// x.w 是實際步行公尺數；查不到路線時用直線距離乘 1.4 估算
+const dist=x=>x.w??(line(x)===null?null:line(x)*1.4);
 const clock=m=>{m%=1440;return String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
 const at=()=>{const d=new Date();return S.f.when==='now'?d.getHours()*60+d.getMinutes():+S.f.when*60};
 // 回傳目前時段：null=沒開、Infinity=24 小時、數字=還有幾分鐘打烊
@@ -155,7 +157,7 @@ const save=()=>put('dw-osm',S);
 const pt=(a,r)=>{const t=(a-90)*Math.PI/180;return (r*Math.cos(t)).toFixed(2)+' '+(r*Math.sin(t)).toFixed(2)};
 const cut=n=>{let w=0,o='';for(const c of n){w+=c>'\u2e7f'?2:1.1;if(w>12)return o+'…';o+=c}return o};
 const meters=d=>d<1000?Math.round(d/10)*10+' 公尺':(d/1000).toFixed(1)+' 公里';
-const info=x=>{const d=dist(x),e=x.h&&S.f.when!=='any'?left(x):null;return [d!==null&&meters(d),d!==null&&d<2000&&'走路約 '+Math.max(1,Math.round(d*1.3/75))+' 分',tr(x)&&TIER[tr(x)],x.g&&!x.h&&'營業時間不明',e!==null&&(e===Infinity?'24 小時':'開到 '+clock(at()+e))].filter(Boolean).join(' · ')};
+const info=x=>{const d=dist(x),e=x.h&&S.f.when!=='any'?left(x):null;return [d!==null&&(x.w==null?'約 ':'')+meters(d),d!==null&&d<4000&&'走路約 '+Math.max(1,Math.round((x.s??d/1.25)/60))+' 分',tr(x)&&TIER[tr(x)],x.g&&!x.h&&'營業時間不明',e!==null&&(e===Infinity?'24 小時':'開到 '+clock(at()+e))].filter(Boolean).join(' · ')};
 const link=x=>x.la!=null&&x.g?`https://www.google.com/maps/search/${encodeURIComponent(x.n)}/@${x.la},${x.lo},18z`:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(x.n);
 const pic=x=>`<img src="${PIC[kd(x)]}" alt="">`;
 $('bulb').innerHTML=Array.from({length:26},(_,i)=>`<circle r="3.6" cy="-102" transform="rotate(${i*360/26})"/>`).join('');
@@ -236,13 +238,22 @@ const RULES=[
 [9,/飯|粥|熱炒|快炒|小館|小炒|海鮮/,/rice|taiwanese|chinese|seafood/]];
 const kind=(n,c)=>RULES.find(([,a,b])=>a.test(n)||b.test(c))?.[0]??10;
 const near=(a,b)=>{const k=Math.PI/180;return Math.hypot((a.la-b.la)*k,(a.lo-b.lo)*k*Math.cos(a.la*k))*6371000};
+// 一次問完最近的店，最多 3 批、每批 90 家，間隔 1 秒以上（服務的使用規定）
+async function walk(){
+  const l=[...found].sort((a,b)=>line(a)-line(b)).slice(0,270);
+  for(let i=0;i<l.length;i+=90){const part=l.slice(i,i+90);if(i)await new Promise(k=>setTimeout(k,1200));
+    const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);
+    try{const q=[pos,...part].map(x=>x.lo.toFixed(5)+','+x.la.toFixed(5)).join(';'),j=await (await fetch(`https://routing.openstreetmap.de/routed-foot/table/v1/foot/${q}?sources=0&annotations=duration,distance&generate_hints=false`,{signal:c.signal})).json();
+      if(j.code!=='Ok')throw new Error(j.code);part.forEach((x,k)=>{const d=j.distances[0][k+1];if(d!=null){x.w=Math.round(d);x.s=Math.round(j.durations[0][k+1])}})}
+    catch(e){console.warn('walk',e);return}finally{clearTimeout(t)}}
+}
 async function search(where,quiet){
   if(searching||busy)return;
   searching=true;win=null;say(where?'找地點中…':'定位中…');
   try{
     const p=await where?.()??await locate(),R=Math.min(5000,Math.max(1000,S.f.km));
     const c=get('dw-near2',null);
-    if(quiet&&c&&radius>=R&&near(p,c.pos)<200&&Date.now()-c.at<6048e5){pos=p;searching=false;change();return say(`用上次在這附近找到的 ${found.length} 家。想更新就按下面的按鈕。`)}
+    if(quiet&&c&&radius>=R&&near(p,c.pos)<200&&Date.now()-c.at<6048e5){pos=p;if(!found.some(x=>x.w!=null)){say('正在算走路距離…');await walk();put('dw-near2',{...c,found})}searching=false;change();return say(`用上次在這附近找到的 ${found.length} 家。想更新就按下面的按鈕。`)}
     const w=Math.ceil((get('dw-wait',0)-Date.now())/1000);if(w>0)throw new Error(`地圖服務剛才很忙，再等 ${w} 秒就能搜尋`);
     say('正在找「'+p.n+'」附近的店，可能要等幾秒…');
     const el=await overpass(`[out:json][timeout:25];nwr(around:${R},${p.la.toFixed(5)},${p.lo.toFixed(5)})["amenity"~"^(restaurant|fast_food|food_court)$"]["name"];out tags center 2000;`);
@@ -250,7 +261,7 @@ async function search(where,quiet){
     for(const e of el){const t=e.tags||{},la=e.lat??e.center?.lat,lo=e.lon??e.center?.lon,n=String(t['name:zh-Hant']||t['name:zh']||t.name||'').trim();if(!n||la==null)continue;
       const k=n+la.toFixed(4)+lo.toFixed(4);if(seen.has(k))continue;seen.add(k);
       found.push({id:e.type[0]+e.id,n,la,lo,t:0,c:kind(n,(t['diet:vegetarian']==='only'||t['diet:vegan']==='only'?'vegetarian ':'')+String(t.cuisine||'').toLowerCase()),h:hours(t.opening_hours),g:1})}
-    pos=p;radius=R;rnd={};rows=60;searching=false;put('dw-near2',{pos,radius,found,at:Date.now()});change();
+    pos=p;radius=R;rnd={};rows=60;say('正在算走路距離…');await walk();searching=false;put('dw-near2',{pos,radius,found,at:Date.now()});change();
     say(found.length?`在「${p.n}」${meters(R)}內找到 ${found.length} 家`:`「${p.n}」${meters(R)}內沒有收錄的店，拉遠距離或自己加幾家`);
   }catch(e){searching=false;console.error(e);const t=String(e?.message||e);say(/[\u4e00-\u9fff]/.test(t)?t:'連不上地圖服務，檢查網路後再試',true)}
 }
